@@ -17,6 +17,8 @@ from homeassistant.const import ATTR_ENTITY_ID, ATTR_TEMPERATURE
 from homeassistant.core import HomeAssistant
 import pytest
 
+from custom_components.watts_vision.temperature import deci_f_to_celsius
+
 from . import init_integration
 from .test_entities import ZONES
 
@@ -96,6 +98,27 @@ async def test_a_preset_change_sends_a_plausible_setpoint(hass: HomeAssistant, l
     assert value.isdigit()
     assert len(value) <= 4
     assert 0 < int(value) < 2000
+
+
+async def test_a_preset_change_shows_at_once(hass: HomeAssistant, loaded):
+    """The card kept the old preset and setpoint until the next poll."""
+    client = hass.data["watts_vision"]["api"]
+    device = client.getDevice("smarthome-1", "device-1")
+    device["gv_mode"] = "0"
+
+    with patch(PUSH, return_value=True):
+        await hass.services.async_call(
+            CLIMATE_DOMAIN,
+            SERVICE_SET_PRESET_MODE,
+            {ATTR_ENTITY_ID: THERMOSTAT, ATTR_PRESET_MODE: "eco"},
+            blocking=True,
+        )
+
+    state = hass.states.get(THERMOSTAT)
+    assert state.attributes[ATTR_PRESET_MODE] == "eco"
+    assert state.attributes[ATTR_TEMPERATURE] == pytest.approx(
+        deci_f_to_celsius(device["consigne_eco"])
+    )
 
 
 async def test_frost_protection_sends_the_value_the_device_holds(
