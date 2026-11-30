@@ -32,7 +32,7 @@ from .device_state import (
 )
 from .helpers import sub_device_info
 from .temperature import celsius_to_deci_f, deci_f_to_celsius, plausible_celsius
-from .watts_api import WattsApi
+from .watts_api import DEFAULT_BOOST_SECONDS, WattsApi
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -246,6 +246,15 @@ class WattsThermostat(ClimateEntity):
             boost_seconds,
         )
         await self.hass.async_add_executor_job(func)
+
+        # Reloading the devices takes up to the poll interval, and until then
+        # the card kept showing the old preset and setpoint. Reached only when
+        # the push succeeded, since a failed one raises.
+        device = self.device
+        if device is not None:
+            device["gv_mode"] = gv_mode
+            if gv_mode == GV_MODE_BOOST:
+                device["time_boost"] = str(boost_seconds or DEFAULT_BOOST_SECONDS)
 
     async def async_set_hvac_mode(self, hvac_mode):
         """Set new target hvac mode."""

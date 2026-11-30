@@ -108,6 +108,29 @@ async def test_remaining_boost_time_is_visible(hass: HomeAssistant, loaded):
     assert state.attributes["boost_seconds_remaining"] == 1800
 
 
+async def test_remaining_boost_time_shows_at_once(hass: HomeAssistant, loaded):
+    """It kept the old value until the next poll."""
+    await call(hass, "start_boost", duration=45)
+
+    state = hass.states.get(THERMOSTAT)
+    assert state.attributes["boost_seconds_remaining"] == 45 * 60
+
+
+async def test_the_boost_preset_shows_the_default_remaining_time(
+    hass: HomeAssistant, loaded
+):
+    with patch(PUSH, return_value=True):
+        await hass.services.async_call(
+            "climate",
+            "set_preset_mode",
+            {ATTR_ENTITY_ID: THERMOSTAT, "preset_mode": "boost"},
+            blocking=True,
+        )
+
+    state = hass.states.get(THERMOSTAT)
+    assert state.attributes["boost_seconds_remaining"] == 120 * 60
+
+
 async def test_remaining_boost_time_is_absent_when_not_boosting(
     hass: HomeAssistant, loaded
 ):
